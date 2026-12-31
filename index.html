@@ -4,7 +4,6 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>買い物メモ</title>
-  <!-- LIFF SDK を読み込み -->
   <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <style>
     :root {
@@ -17,47 +16,76 @@
       --danger: #FF3B30;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
-    body { background-color: var(--bg); color: var(--text); padding: 16px; padding-bottom: 100px; }
+    body { background-color: var(--bg); color: var(--text); padding: 12px 16px 100px; }
 
-    .header-status { font-size: 13px; font-weight: 600; color: var(--sub-text); margin-bottom: 12px; padding-left: 4px; }
+    /* プロジェクト切替タブ（横スクロール） */
+    .tabs-bar {
+      display: flex; align-items: center; gap: 8px;
+      overflow-x: auto; padding-bottom: 12px; margin-bottom: 4px;
+      scrollbar-width: none;
+    }
+    .tabs-bar::-webkit-scrollbar { display: none; }
+
+    .tab-chip {
+      flex-shrink: 0; padding: 7px 14px; border-radius: 20px;
+      font-size: 13px; font-weight: 600; border: 1px solid var(--border);
+      background: var(--card-bg); color: var(--sub-text); cursor: pointer;
+      display: flex; align-items: center; gap: 5px; transition: all 0.15s;
+    }
+    .tab-chip.active {
+      background: var(--primary); color: #FFFFFF; border-color: var(--primary);
+    }
+    .tab-count {
+      font-size: 11px; opacity: 0.85;
+    }
+    .tab-add {
+      flex-shrink: 0; width: 32px; height: 32px; border-radius: 50%;
+      border: 1px dashed var(--sub-text); background: transparent;
+      color: var(--sub-text); font-size: 18px; line-height: 1;
+      display: flex; align-items: center; justify-content: center; cursor: pointer;
+    }
 
     .item-container { display: flex; flex-direction: column; gap: 8px; }
 
-    /* スワイプ削除ラッパー */
-    .swipe-wrapper {
-      position: relative; overflow: hidden; border-radius: 12px;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
-    }
-    .swipe-action {
-      position: absolute; top: 0; right: 0; bottom: 0; width: 80px;
-      background-color: var(--danger); color: white; display: flex;
-      align-items: center; justify-content: center; font-weight: bold;
-      font-size: 14px; cursor: pointer;
-    }
     .item-card {
-      position: relative; background: var(--card-bg); padding: 14px 16px;
+      background: var(--card-bg); border-radius: 12px; padding: 14px 12px 14px 16px;
       display: flex; align-items: center; justify-content: space-between;
-      z-index: 2; transition: transform 0.2s ease-out, opacity 0.2s;
-      touch-action: pan-y;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04); gap: 8px;
+      transition: opacity 0.2s;
     }
-
-    .item-left { display: flex; align-items: center; gap: 12px; flex: 1; }
+    .item-left { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; }
     .checkbox {
-      width: 22px; height: 22px; border: 2px solid var(--border); border-radius: 50%;
+      width: 24px; height: 24px; border: 2px solid var(--border); border-radius: 50%;
       cursor: pointer; flex-shrink: 0;
     }
-    .item-name { font-size: 16px; font-weight: 500; word-break: break-all; }
-    
-    .edit-btn {
+    .checkbox:active { border-color: var(--primary); background: rgba(6, 199, 85, 0.15); }
+    .item-name { font-size: 16px; font-weight: 500; word-break: break-all; flex: 1; }
+
+    .item-actions { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+    .icon-btn {
       background: none; border: none; font-size: 16px; color: var(--sub-text);
-      padding: 4px 8px; cursor: pointer; flex-shrink: 0;
+      width: 34px; height: 34px; border-radius: 8px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
     }
+    .icon-btn:active { background: var(--bg); }
+    .delete-btn { font-size: 22px; color: #C7C7CC; font-weight: 400; }
+    .delete-btn:active { color: var(--danger); }
 
     .edit-input {
       font-size: 16px; padding: 4px 8px; border: 1px solid var(--primary);
-      border-radius: 6px; outline: none; width: 80%;
+      border-radius: 6px; outline: none; width: 100%;
     }
 
+    /* プロジェクト終了リンク（単発プロジェクト選択時のみ） */
+    .project-footer {
+      text-align: center; margin-top: 24px;
+    }
+    .archive-btn {
+      background: none; border: none; color: var(--sub-text);
+      font-size: 12px; text-decoration: underline; cursor: pointer; padding: 6px 12px;
+    }
+
+    /* フローティング追加ボタン */
     .fab {
       position: fixed; right: 20px; bottom: 24px; width: 56px; height: 56px;
       background: var(--primary); color: white; border-radius: 50%;
@@ -66,6 +94,7 @@
       cursor: pointer; z-index: 100; border: none;
     }
 
+    /* モーダル */
     .modal-overlay {
       position: fixed; top: 0; left: 0; right: 0; bottom: 0;
       background: rgba(0,0,0,0.4); display: none; align-items: center;
@@ -76,11 +105,12 @@
       max-width: 400px; box-shadow: 0 10px 25px rgba(0,0,0,0.15);
     }
     .modal h3 { font-size: 16px; margin-bottom: 12px; text-align: center; }
-    .modal textarea {
-      width: 100%; height: 90px; border: 1px solid var(--border); border-radius: 8px;
-      padding: 10px; font-size: 15px; outline: none; resize: none; margin-bottom: 12px;
+    .modal select, .modal input[type="text"], .modal textarea {
+      width: 100%; border: 1px solid var(--border); border-radius: 8px;
+      padding: 10px; font-size: 15px; outline: none; margin-bottom: 12px; background: #FFF;
     }
-    .modal textarea:focus { border-color: var(--primary); }
+    .modal textarea { height: 90px; resize: none; }
+    .modal textarea:focus, .modal input:focus, .modal select:focus { border-color: var(--primary); }
     .modal-actions { display: flex; gap: 8px; }
     .modal-btn {
       flex: 1; padding: 10px; border: none; border-radius: 8px;
@@ -95,41 +125,60 @@
 </head>
 <body>
 
-  <div class="header-status" id="headerStatus">未購入 (0)</div>
+  <div class="tabs-bar" id="tabsBar"></div>
   <div class="item-container" id="itemList">
     <div class="loading">読み込み中...</div>
   </div>
+  <div class="project-footer" id="projectFooter" style="display:none;">
+    <button class="archive-btn" onclick="handleArchiveProject()">このプロジェクトを終了（非表示）にする</button>
+  </div>
 
-  <button class="fab" onclick="openModal()">＋</button>
+  <button class="fab" onclick="openAddModal()">＋</button>
 
-  <div class="modal-overlay" id="modalOverlay">
+  <!-- アイテム追加モーダル -->
+  <div class="modal-overlay" id="addModalOverlay">
     <div class="modal">
       <h3>買い物メモを追加</h3>
+      <select id="modalProjectSelect"></select>
       <textarea id="modalInput" placeholder="買うものを入力...&#10;(改行で複数追加できます)"></textarea>
       <div class="modal-actions">
-        <button class="modal-btn btn-cancel" onclick="closeModal()">キャンセル</button>
+        <button class="modal-btn btn-cancel" onclick="closeAddModal()">キャンセル</button>
         <button class="modal-btn btn-add" onclick="submitAdd()">追加</button>
       </div>
     </div>
   </div>
 
+  <!-- プロジェクト作成モーダル -->
+  <div class="modal-overlay" id="projectModalOverlay">
+    <div class="modal">
+      <h3>プロジェクトを作成</h3>
+      <input type="text" id="newProjectName" placeholder="例: 第2子準備、旅行など">
+      <div class="modal-actions">
+        <button class="modal-btn btn-cancel" onclick="closeProjectModal()">キャンセル</button>
+        <button class="modal-btn btn-add" onclick="submitAddProject()">作成</button>
+      </div>
+    </div>
+  </div>
+
   <script>
-    // ⚠️ ご自身のGAS WebアプリURLを設定してください
-    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbxJFn6PQX5syNU1HVR__ZI6zBCwhWDV7ZjhtjBwHrU_XZgGs9t6glNAzPIJqhbnQJx0/exec';
+    // ⚠️ ご自身のGAS WebアプリURLとLIFF IDを設定してください
+    const GAS_API_URL = 'ここにGASのWebアプリURLを貼り付け';
+    const LIFF_ID = 'YOUR_LIFF_ID';
 
     let isLoading = false;
+    let allProjects = [];
+    let allItems = [];
+    let currentProjectId = 'default';
 
-    // LIFF初期化と自動読み込み
     document.addEventListener('DOMContentLoaded', function() {
-      if (window.liff) {
-        liff.init({ liffId: "YOUR_LIFF_ID" }).catch(err => console.log(err));
+      if (window.liff && LIFF_ID !== 'YOUR_LIFF_ID') {
+        liff.init({ liffId: LIFF_ID }).catch(err => console.log(err));
       }
-      loadItems();
+      loadData();
     });
 
-    // 画面再表示（フォーカス復帰）時の自動再読み込み
     window.addEventListener('pageshow', function() {
-      loadItems();
+      loadData();
     });
 
     function fetchWithTimeout(url, options = {}, timeout = 8000) {
@@ -139,11 +188,10 @@
         .finally(() => clearTimeout(id));
     }
 
-    function loadItems() {
+    function loadData() {
       if (isLoading) return;
       isLoading = true;
 
-      // キャッシュ回避用タイムスタンプ
       const cacheBuster = `_t=${Date.now()}`;
       const url = GAS_API_URL.includes('?') ? `${GAS_API_URL}&${cacheBuster}` : `${GAS_API_URL}?${cacheBuster}`;
 
@@ -152,7 +200,15 @@
         .then(res => {
           isLoading = false;
           if (res.status === 'success') {
-            renderItems(res.data);
+            allProjects = Array.isArray(res.projects) ? res.projects : [];
+            allItems = Array.isArray(res.data) ? res.data : [];
+
+            // 選択中プロジェクトがアーカイブ済み等で消えていたら「いつも」へ戻す
+            if (currentProjectId !== 'default' && !allProjects.some(p => p.id === currentProjectId)) {
+              currentProjectId = 'default';
+            }
+            renderTabs();
+            renderItems();
           } else {
             handleError(res.message);
           }
@@ -163,65 +219,145 @@
         });
     }
 
-    function renderItems(items) {
-      const listDiv = document.getElementById('itemList');
-      const statusDiv = document.getElementById('headerStatus');
+    function renderTabs() {
+      const tabsBar = document.getElementById('tabsBar');
+      const tabs = [{ id: 'default', name: 'いつも' }, ...allProjects];
 
-      if (!items || !Array.isArray(items) || items.length === 0) {
-        statusDiv.innerText = '未購入 (0)';
+      let html = '';
+      tabs.forEach(tab => {
+        const count = allItems.filter(item => (item.projectId || 'default') === tab.id).length;
+        const activeClass = tab.id === currentProjectId ? 'active' : '';
+        html += `
+          <button class="tab-chip ${activeClass}" onclick="selectProject('${tab.id}')">
+            <span>${escapeHtml(tab.name)}</span>
+            <span class="tab-count">(${count})</span>
+          </button>
+        `;
+      });
+
+      html += `<button class="tab-add" onclick="openProjectModal()" title="プロジェクト作成">＋</button>`;
+      tabsBar.innerHTML = html;
+    }
+
+    function selectProject(projectId) {
+      currentProjectId = projectId;
+      renderTabs();
+      renderItems();
+    }
+
+    function renderItems() {
+      const listDiv = document.getElementById('itemList');
+      const footerDiv = document.getElementById('projectFooter');
+      const filtered = allItems.filter(item => (item.projectId || 'default') === currentProjectId);
+
+      // 「いつも」以外の単発プロジェクトのみ終了ボタンを表示
+      footerDiv.style.display = currentProjectId === 'default' ? 'none' : 'block';
+
+      if (filtered.length === 0) {
         listDiv.innerHTML = '<div class="empty">買うものはすべて揃っています！🎉</div>';
         return;
       }
 
-      statusDiv.innerText = `未購入 (${items.length})`;
       let html = '';
-
-      items.forEach(function(item) {
+      filtered.forEach(item => {
         html += `
-          <div class="swipe-wrapper" id="wrapper-${item.id}">
-            <div class="swipe-action" onclick="handleDelete('${item.id}')">削除</div>
-            <div class="item-card" id="card-${item.id}">
-              <div class="item-left">
-                <div class="checkbox" onclick="handleComplete('${item.id}')"></div>
-                <span class="item-name" id="name-${item.id}">${escapeHtml(item.item)}</span>
-              </div>
-              <button class="edit-btn" id="editBtn-${item.id}" onclick="startEdit('${item.id}')">✏️</button>
+          <div class="item-card" id="card-${item.id}">
+            <div class="item-left">
+              <div class="checkbox" onclick="handleComplete('${item.id}')" title="完了"></div>
+              <span class="item-name" id="name-${item.id}">${escapeHtml(item.item)}</span>
+            </div>
+            <div class="item-actions">
+              <button class="icon-btn" id="editBtn-${item.id}" onclick="startEdit('${item.id}')" title="編集">✏️</button>
+              <button class="icon-btn delete-btn" onclick="handleDelete('${item.id}')" title="削除">×</button>
             </div>
           </div>
         `;
       });
-
       listDiv.innerHTML = html;
-      setupSwipeEvents();
     }
 
-    function openModal() {
-      document.getElementById('modalOverlay').style.display = 'flex';
+    /* アイテム追加モーダル */
+    function openAddModal() {
+      const select = document.getElementById('modalProjectSelect');
+      const tabs = [{ id: 'default', name: 'いつも' }, ...allProjects];
+      select.innerHTML = tabs.map(t =>
+        `<option value="${t.id}" ${t.id === currentProjectId ? 'selected' : ''}>追加先: ${escapeHtml(t.name)}</option>`
+      ).join('');
+
+      document.getElementById('addModalOverlay').style.display = 'flex';
       document.getElementById('modalInput').focus();
     }
 
-    function closeModal() {
-      document.getElementById('modalOverlay').style.display = 'none';
+    function closeAddModal() {
+      document.getElementById('addModalOverlay').style.display = 'none';
       document.getElementById('modalInput').value = '';
     }
 
     function submitAdd() {
       const text = document.getElementById('modalInput').value.trim();
+      const targetProjectId = document.getElementById('modalProjectSelect').value;
       if (!text) return;
 
-      closeModal();
+      currentProjectId = targetProjectId;
+      closeAddModal();
       document.getElementById('itemList').innerHTML = '<div class="loading">追加中...</div>';
 
       fetchWithTimeout(GAS_API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain' },
-        body: JSON.stringify({ action: 'add', item: text, userName: 'LIFF' })
+        body: JSON.stringify({ action: 'add', item: text, userName: 'LIFF', projectId: targetProjectId })
       }, 10000)
       .then(res => res.json())
-      .then(() => loadItems())
+      .then(() => loadData())
       .catch(handleError);
     }
 
+    /* プロジェクト作成・終了 */
+    function openProjectModal() {
+      document.getElementById('projectModalOverlay').style.display = 'flex';
+      document.getElementById('newProjectName').focus();
+    }
+
+    function closeProjectModal() {
+      document.getElementById('projectModalOverlay').style.display = 'none';
+      document.getElementById('newProjectName').value = '';
+    }
+
+    function submitAddProject() {
+      const name = document.getElementById('newProjectName').value.trim();
+      if (!name) return;
+      closeProjectModal();
+
+      fetchWithTimeout(GAS_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ action: 'addProject', name: name })
+      }, 10000)
+      .then(res => res.json())
+      .then(res => {
+        if (res.result && res.result.id) currentProjectId = res.result.id;
+        loadData();
+      })
+      .catch(handleError);
+    }
+
+    function handleArchiveProject() {
+      if (!confirm('このプロジェクトをタブから非表示にしますか？\n（スプレッドシート上のデータは残ります）')) return;
+
+      fetchWithTimeout(GAS_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ action: 'archiveProject', id: currentProjectId })
+      }, 10000)
+      .then(res => res.json())
+      .then(() => {
+        currentProjectId = 'default';
+        loadData();
+      })
+      .catch(handleError);
+    }
+
+    /* 完了操作 */
     function handleComplete(id) {
       const card = document.getElementById(`card-${id}`);
       if (card) card.style.opacity = '0.3';
@@ -232,10 +368,11 @@
         body: JSON.stringify({ action: 'complete', id: id })
       }, 10000)
       .then(res => res.json())
-      .then(() => loadItems())
+      .then(() => loadData())
       .catch(handleError);
     }
 
+    /* インライン編集操作 */
     function startEdit(id) {
       const nameSpan = document.getElementById(`name-${id}`);
       const currentText = nameSpan.innerText;
@@ -261,13 +398,14 @@
         body: JSON.stringify({ action: 'update', id: id, item: newText })
       }, 10000)
       .then(res => res.json())
-      .then(() => loadItems())
+      .then(() => loadData())
       .catch(handleError);
     }
 
+    /* 削除操作（×ボタン） */
     function handleDelete(id) {
-      const wrapper = document.getElementById(`wrapper-${id}`);
-      if (wrapper) wrapper.style.display = 'none';
+      const card = document.getElementById(`card-${id}`);
+      if (card) card.style.display = 'none';
 
       fetchWithTimeout(GAS_API_URL, {
         method: 'POST',
@@ -275,47 +413,15 @@
         body: JSON.stringify({ action: 'delete', id: id })
       }, 10000)
       .then(res => res.json())
-      .then(() => loadItems())
+      .then(() => loadData())
       .catch(handleError);
     }
 
-    function setupSwipeEvents() {
-      const cards = document.querySelectorAll('.item-card');
-      cards.forEach(card => {
-        let startX = 0;
-        let currentX = 0;
-
-        card.addEventListener('touchstart', e => {
-          startX = e.touches[0].clientX;
-        }, { passive: true });
-
-        card.addEventListener('touchmove', e => {
-          currentX = e.touches[0].clientX;
-          const diffX = currentX - startX;
-          if (diffX < 0 && diffX > -100) {
-            card.style.transform = `translateX(${diffX}px)`;
-          }
-        }, { passive: true });
-
-        card.addEventListener('touchend', () => {
-          const diffX = currentX - startX;
-          if (diffX < -40) {
-            card.style.transform = 'translateX(-80px)';
-          } else {
-            card.style.transform = 'translateX(0px)';
-          }
-          startX = 0;
-          currentX = 0;
-        });
-      });
-    }
-
     function handleError(err) {
-      const listDiv = document.getElementById('itemList');
-      listDiv.innerHTML = `
+      document.getElementById('itemList').innerHTML = `
         <div class="empty">
           通信に失敗しました<br>
-          <button class="reload-btn" onclick="loadItems()">再読み込み</button>
+          <button class="reload-btn" onclick="loadData()">再読み込み</button>
         </div>
       `;
     }
